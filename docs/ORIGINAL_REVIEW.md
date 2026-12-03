@@ -1,0 +1,2 @@
+# Original review
+Nine original pure-Python tests passed. Independent reproduction: buyer with USD 100 submitted price 100 and matched ask 200 -> USD -100; unfunded maker sold 1 BTC -> BTC -1. Original README documented market-style matching with resting remainder; this release deliberately uses limit orders only and rejects self-crosses. Original profit field represented net cash flow, not P/L. The replacement does not migrate historical MongoDB data or reuse the old matching test semantics.

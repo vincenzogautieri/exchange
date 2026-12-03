@@ -1,79 +1,64 @@
-# Exchange — Piattaforma di Trading BTC Simulato
+# Exchange Lab — BTC/USD Trading Simulator (v2.0.0)
 
-🇬🇧 [Read in English](README.md)
+[![Exchange simulator tests](https://github.com/vincenzogautieri/exchange/actions/workflows/test.yml/badge.svg)](https://github.com/vincenzogautieri/exchange/actions/workflows/test.yml)
 
-Applicazione web full-stack sviluppata con Django che simula una piattaforma di trading Bitcoin, con MongoDB come database. Ogni utente ha un wallet con un saldo BTC simulato e un saldo fiat separato, può inserire ordini di acquisto/vendita, e gli ordini vengono incrociati tra loro da un motore di order-matching personalizzato.
+[Read in English](README.md)
+
+Simulatore didattico multiutente di un order book BTC/USD. Tutti i fondi sono virtuali. Nessun prezzo live, deposito, prelievo, exchange, blockchain o chiave privata reale. Progetto di portfolio, non piattaforma produttiva.
 
 ## Funzionalità
-- Registrazione e autenticazione utenti (login/logout)
-- Portafoglio utente con saldo BTC e saldo fiat separati
-- Inserimento ordini di acquisto e vendita BTC
-- Order book con storico degli ordini
-- Sezione di monitoraggio profitti/perdite
-- Pannello di amministrazione Django
 
-## Tecnologie utilizzate
-- Python 3
-- Django 3.0
-- MongoDB (tramite djongo)
-- Bootstrap 3, HTML/CSS
+- Registrazione, login e logout Django, con protezione CSRF.
+- 2 BTC e 100.000 USD virtuali per ogni account al primo accesso.
+- Ordini **limite** (non ordini di mercato), priorità prezzo-tempo, prezzo di esecuzione del maker, esecuzioni parziali.
+- Riserva fondi per gli ordini aperti, restituzione dell'eccedenza di prezzo e cancellazione degli ordini propri.
+- Prevenzione dei self-cross (l'ordine in ingresso viene rifiutato), idempotenza per identificativo richiesta e controllo dei fondi.
+- Storico ordini ed esecuzioni personali, book e wallet JSON. Nessuna metrica di profitto impropria.
+- Ledger persistente SQLite, transazioni atomiche `BEGIN IMMEDIATE`, contabilità a unità intere (satoshi, centesimi di prezzo per BTC, USD in unità di 10^-10).
+- Interfaccia web locale, CSS senza CDN, nessun servizio a pagamento.
 
-## Struttura del progetto
-```
-exchange/    → configurazione del progetto Django
-app/         → logica applicativa
-  models.py  → modelli Profile e Order
-  views.py   → logica di business, incluso il motore di order-matching
-  forms.py   → form di registrazione e ordini
-  urls.py    → routing
-  templates/ → interfaccia HTML
-```
+## Architettura
 
-## Configurazione
+`app/matching.py`: algoritmo puro; `app/store.py`: database, riserva, scambi e cancellazioni; `app/views.py`: integrazione Django; `app/templates/app/`: UI. Django 5.2 LTS gestisce autenticazione/sessioni; il ledger è indipendente da Django e usa SQLite tramite libreria standard. Due file DB separati: `auth-v2.sqlite3` e `data/trading-v2.sqlite3`. Conservare e ripristinare insieme entrambi a server spento. Non cancellare utenti dall'admin: i portafogli non hanno FK verso il database auth. Per resettare il laboratorio arrestare il server e archiviare **entrambi** i DB; non riusare i dati MongoDB originali. Nessuna migrazione dei dati v1. Non è compatibile con le vecchie semantiche di `match_order` o `/profit/` (ora wallet e trades, non P/L).
 
-1. Assicurati che sia in esecuzione un'istanza MongoDB locale (default: `localhost:27017`, senza autenticazione).
-2. Installa le dipendenze:
-   ```bash
-   pip install -r requirements.txt
-   ```
-   > **Nota di compatibilità**: `djongo` è strettamente legato a versioni specifiche di Django/pymongo. Se `pip install` fallisce o le migrazioni danno errore, controlla la documentazione di djongo per la combinazione corretta rispetto alla tua versione di Python — è un punto di attrito noto del progetto djongo stesso, non specifico di questo codice.
-3. Copia `.env.example` in `.env` e inserisci la tua secret key (e le credenziali MongoDB, se la tua istanza richiede autenticazione):
-   ```bash
-   cp .env.example .env
-   python -c "from django.core.management.utils import get_random_secret_key; print(get_random_secret_key())"
-   ```
-4. Esegui le migrazioni e avvia il server:
-   ```bash
-   python manage.py makemigrations app
-   python manage.py migrate
-   python manage.py createsuperuser   # opzionale, per il pannello admin
-   python manage.py runserver
-   ```
+## Test senza dipendenze
 
-I nuovi utenti ricevono un piccolo saldo BTC casuale (1-10 BTC) alla registrazione, così hanno subito qualcosa da scambiare.
-
-## Note di sicurezza
-
-- La secret key di Django e i parametri di connessione a MongoDB **non sono mai** scritti direttamente nel codice: vengono caricati da un file `.env` locale, escluso dal controllo di versione tramite `.gitignore`.
-- Questo progetto non ha alcuna integrazione con exchange, wallet o blockchain reali — tutti i saldi e gli scambi sono interamente simulati all'interno del database dell'app. Non ci sono fondi reali, API key o chiavi private in nessun punto di questo codice.
-
-## Il motore di order-matching
-
-La logica di matching vive in `app/matching.py`, come funzione autonoma e senza dipendenze (`match_order`) — non richiede né Django né MongoDB per essere usata o testata. `app/views.py` gestisce la parte Django/database (creazione ordini, persistenza dei saldi), e delega tutta la logica di matching a questo modulo.
-
-**Come funziona**: gli ordini in ingresso vengono eseguiti come veri ordini di mercato, senza protezione di prezzo (slippage senza limite). Il motore scorre il book degli ordini in attesa dando priorità al miglior prezzo — una vendita in ingresso incrocia prima il prezzo di acquisto più alto, un acquisto in ingresso incrocia prima il prezzo di vendita più basso — consumando gli ordini uno alla volta, **ciascuno al proprio prezzo**, fino a soddisfare la quantità richiesta o esaurire il book. Qualsiasi residuo non eseguito diventa un nuovo ordine in attesa al prezzo originariamente inserito dal trader. Un self-trade (un ordine che incrocia un proprio ordine in attesa) chiude entrambi i lati senza alcun movimento di saldo.
-
-**Perché questo design**: l'implementazione originale aveva qui un bug reale — quando un ordine grande si incrociava con ordini in attesa di *più utenti diversi*, ogni esecuzione veniva accreditata al saldo del primo utente incrociato, indipendentemente da chi possedesse realmente ciascun ordine. Il bug è stato individuato con una riproduzione in Python puro (vedi `app/test_matching.py`, `test_sell_spans_multiple_buyers_at_their_own_prices`) prima di scrivere qualsiasi correzione, proprio per confermarlo con numeri reali e non solo per ispezione visiva del codice.
-
-**Una seconda correzione, più piccola**: il controllo preliminare per piazzare un ordine di acquisto confrontava il saldo fiat del trader con il solo prezzo unitario dell'ordine (`fiatMoney >= price`), invece del costo totale reale (`price × quantity`) — questo avrebbe permesso a un trader di piazzare un ordine di acquisto ben più grande di quanto potesse realmente permettersi. Ora viene controllato correttamente.
-
-**Per eseguire i test** (senza MongoDB, senza configurazione Django):
 ```bash
-pip install pytest
-pytest app/test_matching.py -v
+python -m unittest app.test_matching -v
+python demo.py
 ```
 
-## Scopo
+Verificati 21 test con Python 3.13 (concorrenza, rollback, precisione, 250 operazioni casuali, conservazione dei fondi). La demo produce Alice 1,5 BTC / 125.000 USD e Bob 2,5 BTC / 75.000 USD. Nessun dato esterno richiesto.
 
-Progetto personale realizzato per approfondire lo sviluppo web full-stack con Django, l'utilizzo di un database NoSQL (MongoDB) e la simulazione di logiche finanziarie/di trading.
+## Avvio in GitHub Codespaces (porta privata 8000)
 
+```bash
+python -m pip install -r requirements.txt
+python setup_demo.py
+export DJANGO_DEBUG=True
+python manage.py check
+python manage.py migrate --noinput
+python manage.py test app.tests -v 2
+python manage.py runserver 0.0.0.0:8000
+```
+
+Aprire Ports → 8000 → Private → Open in Browser. Il progetto usa la porta 8000 nel calcolo dell'host Codespaces e delle origini CSRF. Su computer locale usare `python manage.py runserver` e aprire http://127.0.0.1:8000. `setup_demo.py` non sovrascrive una configurazione esistente; non pubblicare `.env`. Il server di sviluppo è solo per demo private.
+
+## Collaudo manuale
+
+1. Registrare Alice e Bob con username fittizi, password demo uniche. Alice vende 0.5 BTC a 50000 USD/BTC: 0.5 BTC riservati, nessuna esecuzione. Fare logout.
+2. Bob compra 0.5 BTC a 51000 USD/BTC: eseguito a 50000. Bob 2.5 BTC e 75000 USD; Alice 1.5 BTC e 125000 USD. Nessun saldo riservato. Verificare lo storico.
+3. Bob inserisce buy 0.5 BTC a 40000: 20000 USD riservati; Cancel: restituzione. Provare quantità negativa e acquisto non finanziabile. Provare buy sotto il migliore ask: nessuno scambio.
+4. Ricaricare la pagina e riavviare il server: saldi e ordini persistono.
+
+## Risoluzione problemi Codespaces
+
+Il proxy della porta privata può presentare `https://localhost:8000` come origine POST. Se necessario, in `exchange/settings.py` aggiungere questa origine a `CSRF_TRUSTED_ORIGINS` soltanto nel blocco di configurazione Codespaces e con `DEBUG` attivo. Mantenere middleware e token CSRF; non autorizzare origini generiche e non esporre pubblicamente il server di sviluppo. Dopo login/logout ricaricare la pagina corrente invece di reinviare un vecchio modulo. Durante il cambio utente in Safari è stato osservato un errore di token CSRF; una sessione privata separata ha consentito il collaudo dello scambio. Il cambio nello stesso browser seguito da un nuovo POST resta da confermare esplicitamente. Queste istruzioni non richiedono il passaggio a token CSRF nella sessione.
+
+## Aggiornamento dalla v1
+
+Backup del repository/dati prima di iniziare. Verificare la modifica architetturale prima del push; rimuovere soltanto le vecchie migrazioni MongoDB dell'app se presenti (non caricate nella revisione), conservandole nello storico Git. Non eseguire migrazioni contro un DB v1. Usare il nuovo schema SQLite da zero. Consultare `docs/ORIGINAL_REVIEW.md` e `CHANGELOG.md`.
+
+## Stato delle verifiche e limiti
+
+Il 1 dicembre 2026 il maintainer ha riportato 21 test motore/storage (0,932 s), 6 test web (4,747 s), pip check senza conflitti, Django system check e migrazioni riusciti in Codespaces (Python 3.14.2, Django 5.2.19). Collaudo browser: registrazione/login, matching, riserva, cancellazione e fondi insufficienti verificati; persistenza dopo riavvio confermata dal maintainer. La configurazione CSRF è stata corretta nel Codespace per l'errore di origine; vedere la sezione troubleshooting per il distinto errore di token. CI e riesecuzione finale dei test dopo la configurazione da verificare prima della release. Limiti: singolo mercato, ordini limite, niente P/L, nessuna quotazione reale, nessun fee/slippage di ordini market; massimo prezzo 1 milione USD/BTC e quantità 10 BTC. Le tabelle UI/API mostrano fino a 100 record per sezione; niente paginazione. SQLite serializza le scritture, non è un exchange ad alto throughput. Nessun audit indipendente, rate limiting login, deployment pubblico o test di carico industriali. Non utilizzare denaro reale o dati personali. Sviluppo assistito da AI, responsabilità di collaudo e comprensione del codice al maintainer.

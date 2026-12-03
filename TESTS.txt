@@ -1,0 +1,53 @@
+test_cancel_sell_refund (app.test_matching.StoreTests.test_cancel_sell_refund) ... ok
+test_concurrent_reservations (app.test_matching.StoreTests.test_concurrent_reservations) ... ok
+test_double_cancel (app.test_matching.StoreTests.test_double_cancel) ... ok
+test_exact_and_maker_price (app.test_matching.StoreTests.test_exact_and_maker_price) ... ok
+test_foreign_cancel (app.test_matching.StoreTests.test_foreign_cancel) ... ok
+test_insufficient_btc (app.test_matching.StoreTests.test_insufficient_btc) ... ok
+test_insufficient_usd (app.test_matching.StoreTests.test_insufficient_usd) ... ok
+test_invalid_inputs (app.test_matching.StoreTests.test_invalid_inputs) ... ok
+test_limit_no_cross (app.test_matching.StoreTests.test_limit_no_cross) ... ok
+test_open_orders_not_negative_after_partial (app.test_matching.StoreTests.test_open_orders_not_negative_after_partial) ... ok
+test_partial_fill_and_cancel (app.test_matching.StoreTests.test_partial_fill_and_cancel) ... ok
+test_plan_pure (app.test_matching.StoreTests.test_plan_pure) ... ok
+test_price_priority_and_multiple_makers (app.test_matching.StoreTests.test_price_priority_and_multiple_makers) ... ok
+test_randomized_conservation (app.test_matching.StoreTests.test_randomized_conservation) ... ok
+test_replay (app.test_matching.StoreTests.test_replay) ... ok
+test_rollback_after_fill_failure (app.test_matching.StoreTests.test_rollback_after_fill_failure) ... ok
+test_self_cross_rollback (app.test_matching.StoreTests.test_self_cross_rollback) ... ok
+test_sell_highest_bid (app.test_matching.StoreTests.test_sell_highest_bid) ... ok
+test_smallest_units (app.test_matching.StoreTests.test_smallest_units) ... ok
+test_time_priority (app.test_matching.StoreTests.test_time_priority) ... ok
+test_wallet_seed_once_and_reopen (app.test_matching.StoreTests.test_wallet_seed_once_and_reopen) ... ok
+
+----------------------------------------------------------------------
+Ran 21 tests in 1.156s
+
+OK
+
+Demo (executed):
+alice: 1.50000000 BTC | USD 125,000 | trades 1
+bob: 2.50000000 BTC | USD 75,000 | trades 1
+Conservation OK. All assets are simulated.
+Python compileall: passed.
+Django installation: unavailable (pip returned No matching distribution found in review environment).
+Django check/migrations/web tests/browser/CI: NOT EXECUTED. Six web tests prepared.
+
+--- Maintainer Codespaces report (2026-12-01) ---
+Python 3.14.2; Django 5.2.19.
+pip check: No broken requirements found.
+21 engine/storage tests: OK (0.932 s).
+Demo: Alice 1.5 BTC / USD 125,000; Bob 2.5 BTC / USD 75,000; conservation OK.
+Django system check: no issues.
+Django migrations: OK.
+test_auth_required ... ok
+test_cancel_ownership_and_post_only ... ok
+test_csrf_and_logout ... ok
+test_invalid_order ... ok
+test_register_login_and_seed ... ok
+test_two_users_trade_and_wallet_privacy ... ok
+Ran 6 tests in 4.747s
+OK
+Browser: registration/login, trade, reservation USD 20,000, cancellation/refund, insufficient funds, persistent balances after restart (maintainer confirmation).
+CSRF: origin adjustment tested in Codespace; a separate private Safari session allowed trade after a token mismatch. Fresh POST after same-browser account switch not explicitly confirmed.
+Final post-configuration test rerun and GitHub Actions: pending confirmation.

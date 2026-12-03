@@ -1,15 +1,15 @@
-# Secrets
 .env
-
-# Python
+.env.*
+!.env.example
+*.sqlite3
+*.sqlite3-*
+*.db
+*.db-*
+data/
 __pycache__/
-*.pyc
-venv/
+*.py[cod]
 .venv/
-
-# Django
-staticfiles/
-
-# IDE / OS
-.idea/
+venv/
+.pytest_cache/
+*.zip
 .DS_Store

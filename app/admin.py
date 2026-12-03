@@ -1,4 +1,1 @@
-from django.contrib import admin
-from .models import Profile, Order
-
-admin.site.register([Profile, Order])
+"""Django admin manages authentication only; wallet balances are not editable here."""
